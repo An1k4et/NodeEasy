@@ -6,7 +6,7 @@
   "publisher": "nodeeasy",
   "repository": {
     "type": "git",
-    "url": "https://github.com/adrianhajdin/cartograph"
+    "url": "https://github.com/An1k4et/NodeEasy"
   },
   "engines": {
     "vscode": "^1.90.0"
