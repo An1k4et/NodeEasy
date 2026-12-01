@@ -8,15 +8,15 @@ import InspectorDrawer from "@/components/panels/InspectorDrawer";
 import ScanModal from "@/components/modals/ScanModal";
 import { getDemoProject } from "@/lib/demo-data";
 import { computeBlastRadius } from "@/lib/analyzer/graph-builder";
-import { AnalysisResult, GraphNodeData } from "@/types/analyzer";
+import { AnalysisResult } from "@/types/analyzer";
 
 export default function Home() {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [isScanModalOpen, setIsScanModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isExplorerCollapsed, setIsExplorerCollapsed] = useState(false);
 
-  // Initialize with the current project or fallback demo
   useEffect(() => {
     async function loadInitial() {
       setIsLoading(true);
@@ -38,7 +38,6 @@ export default function Home() {
         console.warn("Initial local auto-scan fallback to demo:", e);
       }
 
-      // Fallback demo graph
       setAnalysis(getDemoProject());
       setIsLoading(false);
     }
@@ -46,16 +45,21 @@ export default function Home() {
     loadInitial();
   }, []);
 
+  const selectNode = useCallback((nodeId: string | null) => {
+    setSelectedNodeId(nodeId);
+    if (nodeId && typeof window !== "undefined" && window.innerWidth < 1040) {
+      setIsExplorerCollapsed(true);
+    }
+  }, []);
+
   const selectedNode = useMemo(() => {
     if (!analysis || !selectedNodeId) return null;
     return analysis.nodes.find((n) => n.id === selectedNodeId) || null;
   }, [analysis, selectedNodeId]);
 
-  // Compute blast radius info for the selected node
   const blastInfo = useMemo(() => {
     if (!analysis || !selectedNodeId) return undefined;
 
-    // Build transposed adjacency
     const transposedAdj = new Map<string, string[]>();
     analysis.nodes.forEach((n) => transposedAdj.set(n.id, []));
     analysis.edges.forEach((e) => {
@@ -89,8 +93,7 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#08090C]">
-      {/* Top Header */}
+    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#0B0B0C] text-[#F4F4F5]">
       <Header
         summary={analysis?.summary || null}
         onOpenScanModal={() => setIsScanModalOpen(true)}
@@ -98,30 +101,28 @@ export default function Home() {
         isLoading={isLoading}
       />
 
-      {/* Main Workspace */}
       <main className="flex-1 flex overflow-hidden relative">
         {analysis ? (
           <>
-            {/* Left File Tree Explorer */}
             <FileExplorer
               nodes={analysis.nodes}
               selectedNodeId={selectedNodeId}
-              onSelectNode={(id) => setSelectedNodeId(id)}
+              onSelectNode={(id) => selectNode(id)}
               categoriesCount={analysis.summary.categories}
+              isCollapsed={isExplorerCollapsed}
+              onToggleCollapse={() => setIsExplorerCollapsed((prev) => !prev)}
             />
 
-            {/* Central React Flow Graph Canvas */}
-            <div className="flex-1 h-full relative">
+            <div className="flex-1 h-full relative min-w-0">
               <DependencyCanvas
                 initialNodes={analysis.nodes}
                 initialEdges={analysis.edges}
                 selectedNodeId={selectedNodeId}
-                onSelectNode={(id) => setSelectedNodeId(id)}
+                onSelectNode={(id) => selectNode(id)}
                 affectedFileIds={affectedFileIds}
               />
             </div>
 
-            {/* Right Slide-over Inspector Drawer */}
             {selectedNode && (
               <InspectorDrawer
                 node={selectedNode}
@@ -129,21 +130,22 @@ export default function Home() {
                 fileContent={analysis.fileContents?.[selectedNode.id]}
                 blastInfo={blastInfo}
                 onClose={() => setSelectedNodeId(null)}
-                onNavigateToFile={(path) => setSelectedNodeId(path)}
+                onNavigateToFile={(filePath) => selectNode(filePath)}
               />
             )}
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="text-center space-y-3">
-              <div className="w-10 h-10 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-sm font-mono text-slate-400">Loading codebase map...</p>
+          <div className="flex-1 flex items-center justify-center bg-[#0B0B0C]">
+            <div className="text-center space-y-2.5">
+              <div className="w-6 h-6 border-2 border-[#38BDF8] border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-[12px] font-mono text-[#71717A]">
+                Indexing codebase map...
+              </p>
             </div>
           </div>
         )}
       </main>
 
-      {/* Ingestion Modal */}
       <ScanModal
         isOpen={isScanModalOpen}
         onClose={() => setIsScanModalOpen(false)}

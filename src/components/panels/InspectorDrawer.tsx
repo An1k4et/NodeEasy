@@ -6,13 +6,12 @@ import {
   AlertTriangle,
   Code2,
   GitFork,
-  Sparkles,
-  ExternalLink,
-  Layers,
+  Activity,
   ArrowUpRight,
   ArrowDownLeft,
   Copy,
   Check,
+  Braces,
 } from "lucide-react";
 import { GraphNodeData, FileMetric, BlastRadiusResult } from "@/types/analyzer";
 
@@ -25,6 +24,8 @@ interface InspectorDrawerProps {
   onNavigateToFile: (filePath: string) => void;
 }
 
+type InspectorTab = "blast" | "deps" | "code" | "summary";
+
 export default function InspectorDrawer({
   node,
   fileMetric,
@@ -33,175 +34,186 @@ export default function InspectorDrawer({
   onClose,
   onNavigateToFile,
 }: InspectorDrawerProps) {
-  const [activeTab, setActiveTab] = useState<"blast" | "deps" | "code" | "ai">("blast");
-  const [copied, setCopied] = useState(false);
+  const [activeTab, setActiveTab] = useState<InspectorTab>("blast");
+  const [copiedPath, setCopiedPath] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   if (!node) return null;
 
   const blastScore = blastInfo?.score ?? node.blastRadiusScore ?? 0;
-  let blastRiskText = "Low Impact";
-  let blastRiskColor = "text-emerald-400";
-  let blastProgressColor = "bg-emerald-500";
+  let impactLabel = "Low impact";
+  let impactTextClass = "text-[#10B981]";
+  let impactBarClass = "bg-[#10B981]";
 
   if (blastScore > 40) {
-    blastRiskText = "High / Critical Impact";
-    blastRiskColor = "text-rose-400";
-    blastProgressColor = "bg-rose-500";
+    impactLabel = "Critical impact";
+    impactTextClass = "text-[#EF4444]";
+    impactBarClass = "bg-[#EF4444]";
   } else if (blastScore > 15) {
-    blastRiskText = "Moderate Impact";
-    blastRiskColor = "text-amber-400";
-    blastProgressColor = "bg-amber-500";
+    impactLabel = "Moderate impact";
+    impactTextClass = "text-[#F59E0B]";
+    impactBarClass = "bg-[#F59E0B]";
   }
 
   const handleCopyPath = () => {
     navigator.clipboard.writeText(node.fullPath);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    setCopiedPath(true);
+    setTimeout(() => setCopiedPath(false), 1600);
   };
 
+  const handleCopyCode = () => {
+    if (!fileContent) return;
+    navigator.clipboard.writeText(fileContent);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 1600);
+  };
+
+  const codeLines = fileContent ? fileContent.split(/\r?\n/) : [];
+
   return (
-    <aside className="w-[420px] h-full bg-[#0F1117] border-l border-[#232733] flex flex-col z-20 shadow-2xl transition-all duration-300">
+    <aside className="w-[348px] h-full bg-[#121214] border-l border-[#27272A] flex flex-col shrink-0 z-20 shadow-[-12px_0_32px_rgba(0,0,0,0.45)]">
       {/* Header */}
-      <div className="p-4 border-b border-[#232733] bg-[#0B0E14] flex items-start justify-between gap-2">
-        <div className="overflow-hidden">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-              {node.category}
-            </span>
-            <span className="text-xs text-slate-400 font-mono">
-              {node.loc} LOC
-            </span>
+      <div className="px-4 py-3 border-b border-[#27272A] flex items-start justify-between gap-2 shrink-0">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[11px] font-mono text-[#71717A] mb-1">
+            <span className="capitalize text-[#A1A1AA]">{node.category}</span>
+            <span>·</span>
+            <span className="tabular-nums">{node.loc} lines</span>
           </div>
-          <h3 className="text-base font-bold text-slate-100 truncate" title={node.label}>
+          <h3
+            className="text-[14px] font-semibold tracking-[-0.01em] text-[#F4F4F5] truncate"
+            title={node.label}
+          >
             {node.label}
           </h3>
-          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-mono mt-0.5">
-            <span className="truncate" title={node.fullPath}>
-              {node.fullPath}
+          <div className="flex items-start gap-1.5 text-[11px] text-[#71717A] font-mono mt-0.5">
+            <span className="leading-snug" title={node.fullPath}>
+              {node.fullPath.split("/").map((seg, idx, arr) => (
+                <React.Fragment key={idx}>
+                  {seg}
+                  {idx < arr.length - 1 ? (
+                    <>
+                      /<wbr />
+                    </>
+                  ) : null}
+                </React.Fragment>
+              ))}
             </span>
             <button
               onClick={handleCopyPath}
-              className="p-1 hover:text-cyan-400 transition-colors"
-              title="Copy path"
+              className="p-0.5 mt-0.5 rounded hover:text-[#F4F4F5] transition-colors shrink-0"
+              title="Copy relative path"
+              aria-label="Copy relative path"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedPath ? (
+                <Check className="w-3 h-3 text-[#10B981]" />
+              ) : (
+                <Copy className="w-3 h-3" />
+              )}
             </button>
           </div>
         </div>
 
         <button
           onClick={onClose}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-[#1A1D27] transition-colors"
+          className="btn-tactile p-1 rounded-[4px] text-[#71717A] hover:text-[#F4F4F5] hover:bg-[#1F1F23] shrink-0"
           title="Close inspector"
+          aria-label="Close inspector"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4" />
         </button>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center border-b border-[#232733] bg-[#0E1118] px-2 text-xs">
-        <button
-          onClick={() => setActiveTab("blast")}
-          className={`flex items-center gap-1.5 py-3 px-3 border-b-2 font-medium transition-colors ${
-            activeTab === "blast"
-              ? "border-cyan-400 text-cyan-400"
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          <AlertTriangle className="w-3.5 h-3.5" />
-          Blast Radius
-        </button>
-
-        <button
-          onClick={() => setActiveTab("deps")}
-          className={`flex items-center gap-1.5 py-3 px-3 border-b-2 font-medium transition-colors ${
-            activeTab === "deps"
-              ? "border-cyan-400 text-cyan-400"
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          <GitFork className="w-3.5 h-3.5" />
-          Dependencies
-        </button>
-
-        <button
-          onClick={() => setActiveTab("code")}
-          className={`flex items-center gap-1.5 py-3 px-3 border-b-2 font-medium transition-colors ${
-            activeTab === "code"
-              ? "border-cyan-400 text-cyan-400"
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          <Code2 className="w-3.5 h-3.5" />
-          Code
-        </button>
-
-        <button
-          onClick={() => setActiveTab("ai")}
-          className={`flex items-center gap-1.5 py-3 px-3 border-b-2 font-medium transition-colors ${
-            activeTab === "ai"
-              ? "border-cyan-400 text-cyan-400"
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-          AI Breakdown
-        </button>
+      <div className="flex items-center border-b border-[#27272A] px-2 text-[12px] shrink-0">
+        {(
+          [
+            { id: "blast", label: "Impact", icon: AlertTriangle },
+            { id: "deps", label: "Imports", icon: GitFork },
+            { id: "code", label: "Source", icon: Code2 },
+            { id: "summary", label: "Summary", icon: Activity },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative flex items-center gap-1.5 py-2.5 px-2.5 font-medium transition-colors ${
+                isActive
+                  ? "text-[#F4F4F5]"
+                  : "text-[#71717A] hover:text-[#E4E4E7]"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+              {isActive && (
+                <span className="absolute left-2 right-2 bottom-0 h-[2px] bg-[#38BDF8]" />
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Content Area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {/* TAB 1: BLAST RADIUS */}
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        {/* TAB 1: IMPACT / BLAST RADIUS */}
         {activeTab === "blast" && (
-          <div className="space-y-4">
-            <div className="p-4 rounded-xl bg-[#141721] border border-[#232733]">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Blast Radius Score
+          <div className="space-y-5">
+            <div className="p-3.5 rounded-[6px] bg-[#18181B] border border-[#27272A]">
+              <div className="flex items-baseline justify-between mb-2.5">
+                <span className="text-[12px] font-medium text-[#A1A1AA]">
+                  Blast radius
                 </span>
-                <span className={`text-sm font-bold font-mono ${blastRiskColor}`}>
-                  {blastScore}% • {blastRiskText}
+                <span className={`text-[13px] font-mono font-semibold tabular-nums ${impactTextClass}`}>
+                  {blastScore}% · {impactLabel}
                 </span>
               </div>
 
-              {/* Progress bar */}
-              <div className="w-full h-2 rounded-full bg-[#1F2432] overflow-hidden mb-3">
+              <div className="w-full h-1.5 rounded-full bg-[#27272A] overflow-hidden mb-3">
                 <div
-                  className={`h-full ${blastProgressColor} transition-all duration-500`}
-                  style={{ width: `${Math.max(blastScore, 4)}%` }}
+                  className={`h-full ${impactBarClass} transition-all duration-300`}
+                  style={{ width: `${Math.max(blastScore, 3)}%` }}
                 />
               </div>
 
-              <p className="text-xs text-slate-300 leading-relaxed">
-                If this file is modified or broken, it directly or transitively impacts{" "}
-                <strong className="text-slate-100">
-                  {blastInfo?.downstreamCount ?? 0} other file(s)
-                </strong>{" "}
-                in the codebase.
+              <p className="text-[12px] text-[#A1A1AA] leading-relaxed">
+                Changes here propagate to{" "}
+                <span className="text-[#F4F4F5] font-medium tabular-nums">
+                  {blastInfo?.downstreamCount ?? 0} dependent file
+                  {(blastInfo?.downstreamCount ?? 0) === 1 ? "" : "s"}
+                </span>{" "}
+                across the workspace.
               </p>
             </div>
 
             {/* Direct Dependents */}
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                <ArrowDownLeft className="w-3.5 h-3.5 text-cyan-400" />
-                Direct Dependents ({blastInfo?.directDependents.length || 0})
-              </h4>
-              <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="text-[12px] font-medium text-[#E4E4E7] flex items-center gap-1.5">
+                  <ArrowDownLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span>Direct dependents</span>
+                </h4>
+                <span className="text-[11px] font-mono tabular-nums text-[#71717A]">
+                  {blastInfo?.directDependents.length || 0}
+                </span>
+              </div>
+              <div className="divide-y divide-[#222226] rounded-[6px] border border-[#27272A] bg-[#141416] max-h-[168px] overflow-y-auto">
                 {blastInfo?.directDependents.length ? (
                   blastInfo.directDependents.map((dep) => (
                     <button
                       key={dep}
                       onClick={() => onNavigateToFile(dep)}
-                      className="w-full text-left p-2 rounded-lg bg-[#141721] hover:bg-[#1C202C] border border-[#232733] text-xs text-slate-300 hover:text-cyan-400 transition-colors flex items-center justify-between group"
+                      className="w-full text-left px-3 py-2 hover:bg-[#1C1C20] text-[11px] text-[#D4D4D8] hover:text-[#38BDF8] transition-colors flex items-center justify-between gap-2 group"
                     >
                       <span className="truncate font-mono">{dep}</span>
-                      <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      <ArrowUpRight className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
                     </button>
                   ))
                 ) : (
-                  <p className="text-xs text-slate-500 italic p-2">
-                    No files import this directly (Root entry or leaf).
+                  <p className="text-[12px] text-[#71717A] px-3 py-2.5">
+                    Entry point or leaf — no files import this directly.
                   </p>
                 )}
               </div>
@@ -209,11 +221,16 @@ export default function InspectorDrawer({
 
             {/* Downstream Ripple Files */}
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-                All Affected Downstream Files ({blastInfo?.affectedFiles.length || 0})
-              </h4>
-              <div className="space-y-1.5 max-h-[220px] overflow-y-auto pr-1">
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="text-[12px] font-medium text-[#E4E4E7] flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  <span>Transitive downstream</span>
+                </h4>
+                <span className="text-[11px] font-mono tabular-nums text-[#71717A]">
+                  {blastInfo?.affectedFiles.length || 0}
+                </span>
+              </div>
+              <div className="divide-y divide-[#222226] rounded-[6px] border border-[#27272A] bg-[#141416] max-h-[210px] overflow-y-auto">
                 {blastInfo?.affectedFiles.length ? (
                   blastInfo.affectedFiles.map((file) => {
                     const depth = blastInfo.depthLevels[file] || 1;
@@ -221,18 +238,18 @@ export default function InspectorDrawer({
                       <button
                         key={file}
                         onClick={() => onNavigateToFile(file)}
-                        className="w-full text-left p-2 rounded-lg bg-[#141721] hover:bg-[#1C202C] border border-[#232733] text-xs text-slate-300 hover:text-cyan-400 transition-colors flex items-center justify-between group"
+                        className="w-full text-left px-3 py-2 hover:bg-[#1C1C20] text-[11px] text-[#D4D4D8] hover:text-[#38BDF8] transition-colors flex items-center justify-between gap-2"
                       >
                         <span className="truncate font-mono">{file}</span>
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                          depth {depth}
+                        <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-[4px] bg-[#1F1F23] text-[#A1A1AA] border border-[#27272A] shrink-0">
+                          hop {depth}
                         </span>
                       </button>
                     );
                   })
                 ) : (
-                  <p className="text-xs text-slate-500 italic p-2">
-                    No downstream ripple effects.
+                  <p className="text-[12px] text-[#71717A] px-3 py-2.5">
+                    No transitive downstream impact.
                   </p>
                 )}
               </div>
@@ -240,165 +257,203 @@ export default function InspectorDrawer({
           </div>
         )}
 
-        {/* TAB 2: DEPENDENCIES & EXPORTS */}
+        {/* TAB 2: IMPORTS & SYMBOLS */}
         {activeTab === "deps" && (
-          <div className="space-y-4">
-            {/* Outbound Imports (What this file needs) */}
+          <div className="space-y-5">
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                <ArrowUpRight className="w-3.5 h-3.5 text-blue-400" />
-                Imports ({fileMetric?.imports.length || 0})
-              </h4>
-              <div className="space-y-1.5 max-h-[200px] overflow-y-auto pr-1">
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="text-[12px] font-medium text-[#E4E4E7] flex items-center gap-1.5">
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span>Outbound imports</span>
+                </h4>
+                <span className="text-[11px] font-mono tabular-nums text-[#71717A]">
+                  {fileMetric?.imports.length || 0}
+                </span>
+              </div>
+              <div className="divide-y divide-[#222226] rounded-[6px] border border-[#27272A] bg-[#141416]">
                 {fileMetric?.imports.length ? (
                   fileMetric.imports.map((imp, idx) => (
-                    <div
-                      key={idx}
-                      className="p-2 rounded-lg bg-[#141721] border border-[#232733] text-xs space-y-1"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-cyan-300 font-medium">
+                    <div key={idx} className="px-3 py-2 text-[11px] space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[#E4E4E7] truncate">
                           {imp.source}
                         </span>
-                        {imp.isInternal ? (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                            internal
-                          </span>
-                        ) : (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-500/10 text-zinc-400 border border-zinc-500/20">
-                            npm pkg
-                          </span>
-                        )}
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-[4px] border shrink-0 ${
+                            imp.isInternal
+                              ? "bg-[#38BDF8]/10 text-[#38BDF8] border-[#38BDF8]/30"
+                              : "bg-[#1F1F23] text-[#71717A] border-[#27272A]"
+                          }`}
+                        >
+                          {imp.isInternal ? "local" : "pkg"}
+                        </span>
                       </div>
                       {imp.specifiers.length > 0 && (
-                        <p className="text-[11px] text-slate-400 font-mono truncate">
-                          {`{ ${imp.specifiers.join(", ")} }`}
+                        <p className="text-[11px] text-[#71717A] font-mono truncate">
+                          {imp.specifiers.join(", ")}
                         </p>
                       )}
                     </div>
                   ))
                 ) : (
-                  <p className="text-xs text-slate-500 italic p-2">No imports detected.</p>
+                  <p className="text-[12px] text-[#71717A] px-3 py-2.5">
+                    No import declarations found.
+                  </p>
                 )}
               </div>
             </div>
 
-            {/* Exported Symbols */}
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-emerald-400" />
-                Exported Symbols ({fileMetric?.exports.length || 0})
-              </h4>
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="text-[12px] font-medium text-[#E4E4E7] flex items-center gap-1.5">
+                  <Braces className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                  <span>Exports</span>
+                </h4>
+                <span className="text-[11px] font-mono tabular-nums text-[#71717A]">
+                  {fileMetric?.exports.length || 0}
+                </span>
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {fileMetric?.exports.length ? (
                   fileMetric.exports.map((exp, i) => (
                     <span
                       key={i}
-                      className="px-2 py-1 rounded bg-[#1A1D27] border border-[#232733] text-[11px] font-mono text-emerald-300"
+                      className="px-2 py-0.5 rounded-[4px] bg-[#18181B] border border-[#27272A] text-[11px] font-mono text-[#E4E4E7]"
                     >
                       {exp}
                     </span>
                   ))
                 ) : (
-                  <p className="text-xs text-slate-500 italic p-2">No named exports.</p>
+                  <p className="text-[12px] text-[#71717A]">No named exports.</p>
                 )}
               </div>
             </div>
 
-            {/* Functions & Hooks */}
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                <Code2 className="w-3.5 h-3.5 text-purple-400" />
-                Declared Functions ({fileMetric?.functions.length || 0})
-              </h4>
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="text-[12px] font-medium text-[#E4E4E7] flex items-center gap-1.5">
+                  <Code2 className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                  <span>Functions</span>
+                </h4>
+                <span className="text-[11px] font-mono tabular-nums text-[#71717A]">
+                  {fileMetric?.functions.length || 0}
+                </span>
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {fileMetric?.functions.length ? (
                   fileMetric.functions.map((fn, i) => (
                     <span
                       key={i}
-                      className="px-2 py-1 rounded bg-[#1A1D27] border border-[#232733] text-[11px] font-mono text-purple-300"
+                      className="px-2 py-0.5 rounded-[4px] bg-[#18181B] border border-[#27272A] text-[11px] font-mono text-[#A1A1AA]"
                     >
                       {fn}()
                     </span>
                   ))
                 ) : (
-                  <p className="text-xs text-slate-500 italic p-2">No function declarations.</p>
+                  <p className="text-[12px] text-[#71717A]">
+                    No top-level functions detected.
+                  </p>
                 )}
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 3: CODE VIEWER */}
+        {/* TAB 3: SOURCE CODE */}
         {activeTab === "code" && (
-          <div className="h-full flex flex-col">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs text-slate-400 font-mono">
-                {fileMetric?.loc || 0} lines
+          <div className="flex flex-col h-full space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] text-[#71717A] font-mono tabular-nums">
+                {fileMetric?.loc || 0} non-empty lines
               </span>
               <button
-                onClick={() => {
-                  if (fileContent) {
-                    navigator.clipboard.writeText(fileContent);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1800);
-                  }
-                }}
-                className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-mono"
+                onClick={handleCopyCode}
+                className="btn-tactile px-2 py-1 rounded-[4px] bg-[#18181B] hover:bg-[#1F1F23] border border-[#27272A] text-[11px] text-[#E4E4E7] flex items-center gap-1.5 font-mono"
               >
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                Copy code
+                {copiedCode ? (
+                  <>
+                    <Check className="w-3 h-3 text-[#10B981]" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3" />
+                    <span>Copy</span>
+                  </>
+                )}
               </button>
             </div>
 
-            <div className="flex-1 bg-[#090B10] rounded-xl border border-[#232733] p-3 overflow-x-auto font-mono text-xs text-slate-200 max-h-[500px]">
-              {fileContent ? (
-                <pre className="whitespace-pre">
-                  <code>{fileContent}</code>
-                </pre>
+            <div className="flex-1 bg-[#0B0B0C] rounded-[6px] border border-[#27272A] overflow-auto font-mono text-[11px] leading-[1.6] text-[#D4D4D8] max-h-[520px]">
+              {codeLines.length > 0 ? (
+                <table className="w-full border-collapse">
+                  <tbody>
+                    {codeLines.map((line, index) => (
+                      <tr key={index} className="hover:bg-[#18181B]/60">
+                        <td className="select-none text-right pr-3 pl-2.5 py-0 text-[#52525B] w-9 align-top tabular-nums">
+                          {index + 1}
+                        </td>
+                        <td className="pr-3 py-0 whitespace-pre">{line}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               ) : (
-                <div className="text-slate-500 italic text-center py-8">
-                  File content not loaded or preview unavailable.
+                <div className="text-[#71717A] text-center py-8">
+                  Source preview unavailable.
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* TAB 4: AI INTELLIGENCE */}
-        {activeTab === "ai" && (
-          <div className="space-y-4">
-            <div className="p-3.5 rounded-xl bg-purple-950/20 border border-purple-500/30">
-              <div className="flex items-center gap-2 mb-2">
-                <Sparkles className="w-4 h-4 text-purple-400" />
-                <h4 className="text-xs font-bold uppercase tracking-wider text-purple-300">
-                  AI Architecture Insight
-                </h4>
+        {/* TAB 4: DETERMINISTIC TOPOLOGY SUMMARY */}
+        {activeTab === "summary" && (
+          <div className="space-y-4 text-[12px]">
+            <div className="rounded-[6px] border border-[#27272A] bg-[#141416] divide-y divide-[#222226]">
+              <div className="px-3.5 py-2.5 flex items-center justify-between">
+                <span className="text-[#71717A]">Module role</span>
+                <span className="font-mono text-[#F4F4F5] capitalize">
+                  {node.category}
+                </span>
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Automated architectural role analysis based on code AST signatures and graph topology.
-              </p>
+              <div className="px-3.5 py-2.5 flex items-center justify-between">
+                <span className="text-[#71717A]">Fan-in (dependents)</span>
+                <span className="font-mono tabular-nums text-[#F4F4F5]">
+                  {node.inDegree}
+                </span>
+              </div>
+              <div className="px-3.5 py-2.5 flex items-center justify-between">
+                <span className="text-[#71717A]">Fan-out (imports)</span>
+                <span className="font-mono tabular-nums text-[#F4F4F5]">
+                  {node.outDegree}
+                </span>
+              </div>
+              <div className="px-3.5 py-2.5 flex items-center justify-between">
+                <span className="text-[#71717A]">Exported symbols</span>
+                <span className="font-mono tabular-nums text-[#F4F4F5]">
+                  {node.exportsCount}
+                </span>
+              </div>
+              <div className="px-3.5 py-2.5 flex items-center justify-between">
+                <span className="text-[#71717A]">Functions declared</span>
+                <span className="font-mono tabular-nums text-[#F4F4F5]">
+                  {node.functions.length}
+                </span>
+              </div>
             </div>
 
-            <div className="space-y-3 text-xs">
-              <div className="p-3 rounded-lg bg-[#141721] border border-[#232733]">
-                <strong className="text-cyan-300 block mb-1">Role & Responsibility</strong>
-                <p className="text-slate-300 leading-relaxed">
-                  Acts as a {node.category} module in the project. Exposes{" "}
-                  <code className="text-cyan-400 font-mono">{node.exportsCount} export(s)</code>{" "}
-                  and encapsulates{" "}
-                  <code className="text-purple-400 font-mono">{node.functions.length} function(s)</code>.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-lg bg-[#141721] border border-[#232733]">
-                <strong className="text-amber-300 block mb-1">Refactoring & Debugging Advice</strong>
-                <p className="text-slate-300 leading-relaxed">
-                  {blastScore > 40
-                    ? "⚠️ High coupling detected! Modifying function signatures or export shapes here carries substantial regression risk across downstream consumers. Ensure unit test coverage before modifying."
-                    : "✅ Low coupling. Changes to this file are localized and have minimal chance of unexpected side effects elsewhere."}
-                </p>
-              </div>
+            <div className="p-3.5 rounded-[6px] bg-[#18181B] border border-[#27272A] space-y-1.5">
+              <h4 className="text-[12px] font-medium text-[#E4E4E7]">
+                Coupling note
+              </h4>
+              <p className="text-[#A1A1AA] leading-relaxed">
+                {blastScore > 40
+                  ? `High fan-in module (${blastScore}% downstream reach). Signature or export edits affect ${blastInfo?.downstreamCount ?? 0} files; verify downstream callers before refactoring.`
+                  : blastScore > 15
+                  ? `Moderate coupling (${blastScore}% reach). Review the ${blastInfo?.directDependents.length ?? 0} direct dependent(s) after interface changes.`
+                  : "Low coupling. Modifications remain localized with minimal downstream blast radius."}
+              </p>
             </div>
           </div>
         )}

@@ -2,17 +2,14 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import DependencyCanvas from "@/components/canvas/DependencyCanvas";
 import FileExplorer from "@/components/panels/FileExplorer";
 import InspectorDrawer from "@/components/panels/InspectorDrawer";
+import { BrandMark } from "@/components/BrandMark";
 import { computeBlastRadius } from "@/lib/analyzer/graph-builder";
 import { AnalysisResult } from "@/types/analyzer";
 import {
-  Compass,
   FolderOpen,
-  Layers,
   AlertTriangle,
   RotateCw,
   ExternalLink,
-  FolderGit2,
-  GitBranch,
 } from "lucide-react";
 
 let vscodeApi: any = null;
@@ -29,12 +26,12 @@ try {
 export default function WebviewApp() {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [activeProjectName, setActiveProjectName] = useState<string>("Loading...");
+  const [activeProjectName, setActiveProjectName] = useState<string>("Workspace");
   const [workspacePath, setWorkspacePath] = useState<string>("");
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isExplorerCollapsed, setIsExplorerCollapsed] = useState(false);
 
-  // Listen for messages from extension.ts
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const msg = event.data;
@@ -43,17 +40,9 @@ export default function WebviewApp() {
       switch (msg.type) {
         case "SET_GRAPH":
           setAnalysis(msg.data);
-          if (msg.projectName) {
-            setActiveProjectName(msg.projectName);
-          }
-          if (msg.workspacePath) {
-            setWorkspacePath(msg.workspacePath);
-          }
-          if (msg.warning) {
-            setWarningMessage(msg.warning);
-          } else {
-            setWarningMessage(null);
-          }
+          if (msg.projectName) setActiveProjectName(msg.projectName);
+          if (msg.workspacePath) setWorkspacePath(msg.workspacePath);
+          setWarningMessage(msg.warning || null);
           setIsLoading(false);
           break;
         case "SELECT_ACTIVE_FILE":
@@ -70,7 +59,6 @@ export default function WebviewApp() {
 
     window.addEventListener("message", handleMessage);
 
-    // Initial request for graph data
     if (vscodeApi) {
       vscodeApi.postMessage({ type: "REQUEST_DATA" });
     }
@@ -78,12 +66,19 @@ export default function WebviewApp() {
     return () => window.removeEventListener("message", handleMessage);
   }, []);
 
+  // Keep the graph canvas spacious inside narrow VS Code right-side splits
+  const selectNode = useCallback((nodeId: string | null) => {
+    setSelectedNodeId(nodeId);
+    if (nodeId && typeof window !== "undefined" && window.innerWidth < 1040) {
+      setIsExplorerCollapsed(true);
+    }
+  }, []);
+
   const selectedNode = useMemo(() => {
     if (!analysis || !selectedNodeId) return null;
     return analysis.nodes.find((n) => n.id === selectedNodeId) || null;
   }, [analysis, selectedNodeId]);
 
-  // Compute blast radius info
   const blastInfo = useMemo(() => {
     if (!analysis || !selectedNodeId) return undefined;
 
@@ -125,129 +120,128 @@ export default function WebviewApp() {
   const cyclesCount = analysis?.summary.circularDependencies.length || 0;
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#08090C] text-[#F1F5F9] select-none font-sans">
-      {/* Top Header Bar */}
-      <header className="h-13 bg-[#0B0D13] border-b border-[#232733] px-3 py-2 flex items-center justify-between shrink-0 z-30">
-        {/* Brand & Project Info */}
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-            <Compass className="w-4 h-4 text-slate-950 font-bold" />
+    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#0B0B0C] text-[#F4F4F5] select-none font-sans">
+      {/* Top Workbench Bar */}
+      <header className="h-12 bg-[#121214] border-b border-[#27272A] px-3.5 flex items-center justify-between gap-3 shrink-0 z-30">
+        {/* Brand & Active Project */}
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <BrandMark className="w-5 h-5" />
+            <span className="text-[13px] font-semibold tracking-[-0.015em] text-[#F4F4F5]">
+              NodeEasy
+            </span>
           </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-black tracking-tight text-slate-100">
-                NodeEasy
-              </span>
-              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                Cartograph
-              </span>
-            </div>
-            {/* Active Project Pill */}
-            <div className="flex items-center gap-1 text-[10px] text-emerald-400 font-mono mt-0.5" title={workspacePath}>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="truncate max-w-[150px] font-semibold text-slate-200">
-                {activeProjectName}
-              </span>
-            </div>
-          </div>
+
+          <span className="h-3.5 w-[1px] bg-[#27272A] shrink-0" />
+
+          <span
+            className="text-[12px] font-mono text-[#A1A1AA] truncate max-w-[160px]"
+            title={workspacePath || activeProjectName}
+          >
+            {activeProjectName}
+          </span>
         </div>
 
-        {/* Warning pill if fallback demo is shown */}
+        {/* Warning banner if fallback */}
         {warningMessage && (
-          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-[10px] text-amber-300 font-mono">
+          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#18181B] border border-[#F59E0B]/40 text-[11px] text-[#F59E0B] font-mono">
             <span>{warningMessage}</span>
           </div>
         )}
 
-        {/* Dynamic Project Stats */}
+        {/* Quiet tabular summary */}
         {analysis && (
-          <div className="flex items-center gap-2 text-[11px] font-mono">
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-[#12151E] border border-[#232733] text-slate-300">
-              <Layers className="w-3 h-3 text-cyan-400" />
-              <span>{analysis.summary.totalFiles} files</span>
-            </div>
-
-            <div className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded bg-[#12151E] border border-[#232733] text-slate-300">
-              <GitBranch className="w-3 h-3 text-blue-400" />
-              <span>{analysis.summary.totalEdges} dependencies</span>
-            </div>
-
+          <div className="hidden sm:flex items-center gap-3 text-[11px] font-mono tabular-nums text-[#71717A]">
+            <span>
+              <strong className="font-medium text-[#E4E4E7]">
+                {analysis.summary.totalFiles}
+              </strong>{" "}
+              files
+            </span>
+            <span className="text-[#27272A]">/</span>
+            <span>
+              <strong className="font-medium text-[#E4E4E7]">
+                {analysis.summary.totalEdges}
+              </strong>{" "}
+              edges
+            </span>
+            <span className="text-[#27272A]">/</span>
             {cyclesCount > 0 ? (
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/30 text-rose-400 font-bold">
+              <span className="inline-flex items-center gap-1 text-[#EF4444] font-medium">
                 <AlertTriangle className="w-3 h-3" />
-                <span>{cyclesCount} loops</span>
-              </div>
+                {cyclesCount} cycle{cyclesCount === 1 ? "" : "s"}
+              </span>
             ) : (
-              <div className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-                <span>0 cycles</span>
-              </div>
+              <span className="text-[#10B981]">0 cycles</span>
             )}
           </div>
         )}
 
         {/* Actions */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {selectedNode && (
             <button
               onClick={() => handleOpenFileInEditor(selectedNode.id)}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs text-cyan-300 font-medium transition-colors"
-              title="Open file in VS Code editor"
+              className="btn-tactile flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#0B0B0C] text-[12px] font-medium"
+              title="Open selected file in left editor pane"
             >
               <ExternalLink className="w-3 h-3" />
-              <span className="hidden sm:inline">Open in Editor</span>
+              <span className="hidden md:inline">Open file</span>
             </button>
           )}
 
           <button
             onClick={handleChooseFolder}
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-[#141721] hover:bg-[#1A1D27] border border-[#232733] text-xs text-slate-300 hover:text-cyan-400 transition-colors"
-            title="Switch or open another project folder"
+            className="btn-tactile flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#18181B] hover:bg-[#1F1F23] border border-[#27272A] hover:border-[#3F3F46] text-[12px] text-[#E4E4E7]"
+            title="Switch workspace folder"
           >
-            <FolderOpen className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Switch Folder</span>
+            <FolderOpen className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            <span className="hidden sm:inline">Folder</span>
           </button>
 
           <button
             onClick={handleRefresh}
             disabled={isLoading}
-            className="p-1.5 rounded-md bg-[#141721] hover:bg-[#1A1D27] border border-[#232733] text-slate-300 hover:text-cyan-400 transition-colors"
-            title="Re-scan current workspace dependencies"
+            className="btn-tactile p-1.5 rounded-[4px] bg-[#18181B] hover:bg-[#1F1F23] border border-[#27272A] hover:border-[#3F3F46] text-[#A1A1AA] hover:text-[#F4F4F5]"
+            title="Refresh graph"
+            aria-label="Refresh graph"
           >
-            <RotateCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-cyan-400" : ""}`} />
+            <RotateCw
+              className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[#38BDF8]" : ""}`}
+            />
           </button>
         </div>
       </header>
 
-      {/* Main Graph & Panes */}
+      {/* Main Workspace */}
       <main className="flex-1 flex overflow-hidden relative">
         {analysis ? (
           <>
-            {/* Left File Tree Explorer */}
             <FileExplorer
               nodes={analysis.nodes}
               selectedNodeId={selectedNodeId}
               onSelectNode={(id) => {
-                setSelectedNodeId(id);
+                selectNode(id);
                 handleOpenFileInEditor(id);
               }}
               categoriesCount={analysis.summary.categories}
+              isCollapsed={isExplorerCollapsed}
+              onToggleCollapse={() => setIsExplorerCollapsed((prev) => !prev)}
             />
 
-            {/* Central React Flow Canvas */}
-            <div className="flex-1 h-full relative">
+            <div className="flex-1 h-full relative min-w-0">
               <DependencyCanvas
                 initialNodes={analysis.nodes}
                 initialEdges={analysis.edges}
                 selectedNodeId={selectedNodeId}
                 onSelectNode={(id) => {
-                  setSelectedNodeId(id);
+                  selectNode(id);
                   if (id) handleOpenFileInEditor(id);
                 }}
                 affectedFileIds={affectedFileIds}
               />
             </div>
 
-            {/* Right Slide-over Inspector Drawer */}
             {selectedNode && (
               <InspectorDrawer
                 node={selectedNode}
@@ -255,19 +249,19 @@ export default function WebviewApp() {
                 fileContent={analysis.fileContents?.[selectedNode.id]}
                 blastInfo={blastInfo}
                 onClose={() => setSelectedNodeId(null)}
-                onNavigateToFile={(path) => {
-                  setSelectedNodeId(path);
-                  handleOpenFileInEditor(path);
+                onNavigateToFile={(filePath) => {
+                  selectNode(filePath);
+                  handleOpenFileInEditor(filePath);
                 }}
               />
             )}
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="text-center space-y-3">
-              <div className="w-9 h-9 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-xs font-mono text-slate-400">
-                Scanning project dependencies...
+          <div className="flex-1 flex items-center justify-center bg-[#0B0B0C]">
+            <div className="text-center space-y-2.5">
+              <div className="w-6 h-6 border-2 border-[#38BDF8] border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-[12px] font-mono text-[#71717A]">
+                Indexing workspace dependencies...
               </p>
             </div>
           </div>

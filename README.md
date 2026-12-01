@@ -25,14 +25,17 @@ Instead of guessing file relationships with an LLM, NodeEasy parses source files
 
 ## 📸 Screenshots
 
-### 1. Interactive Dependency Graph (Cartograph Dark UI inside VS Code)
-![NodeEasy Dependency Graph](docs/screenshots/01-dependency-graph.jpg)
+### 1. Redesigned Architectural Dependency Graph
+![NodeEasy Dependency Graph](docs/screenshots/01-dependency-graph-redesigned.png)
 
-### 2. Split-Screen Coding: Editor on Left + Dependency Graph & Blast Radius on Right
-![NodeEasy Split View](docs/screenshots/03-split-editor-and-graph.jpg)
+### 2. Impact Inspector & Viewport Auto-Fit
+![NodeEasy Impact Inspector](docs/screenshots/02-impact-inspector-redesigned.png)
 
-### 3. File Explorer & Blast Radius Inspector Drawer
-![NodeEasy Blast Radius Inspector](docs/screenshots/02-blast-radius-inspector.jpg)
+### 3. Horizontal Layout & Linked-Only Filter (`Imports` Tab)
+![NodeEasy Horizontal Linked View](docs/screenshots/04-linked-and-imports-redesigned.png)
+
+### 4. VS Code Right-Side Split View (`ViewColumn.Beside`)
+![NodeEasy VS Code Split View](docs/screenshots/03-split-editor-and-graph.jpg)
 
 ---
 
@@ -46,21 +49,21 @@ Instead of guessing file relationships with an LLM, NodeEasy parses source files
 - **Auto-Refresh on Save**: Saving `.ts`, `.tsx`, `.js`, `.jsx`, `.py`, `.vue`, `.svelte`, `.mjs`, or `.cjs` files automatically refreshes the graph.
 - **Dynamic Workspace & Folder Switching**: Automatically detects the currently open VS Code workspace (or crawls upward to the nearest `package.json`, `tsconfig.json`, `pyproject.toml`, `requirements.txt`, or `.git` root) and provides a **Switch Folder** picker to inspect any folder on disk.
 
-### 2. Cartograph-Inspired Dark UI & Interactive Graph
-- **Developer Dark Aesthetic**: High-contrast `#08090C` canvas and `#0F1117` raised panels with category-coded accents and glowing selection states.
-- **React Flow + Dagre Auto-Layout**: Built on `@xyflow/react` v12 and `@dagrejs/dagre`, supporting instant **Vertical (`TB`)** and **Horizontal (`LR`)** layout switching, pan/zoom controls, dot-grid background, and a live minimap.
+### 2. Architectural Dark UI & Interactive Graph
+- **Restrained Neutral Workbench**: Matte obsidian canvas (`#0B0B0C`), `#121214` structural panels, crisp `1px solid #27272A` hairlines, sharp `4px–6px` developer radii, and a single signal-blue accent (`#38BDF8`) reserved for selection, focus, and primary actions.
+- **React Flow + Dagre Auto-Layout**: Built on `@xyflow/react` v12 and `@dagrejs/dagre` with automatic viewport fitting (`ResizeObserver` + layout sync), **All / Linked** isolation filter, **Vertical (`TB`) / Horizontal (`LR`)** segmented switch, compact shelf packing for isolated files, and a live minimap.
 - **Custom File Nodes (`FileNode.tsx`)**: Each node card shows:
-  - Category badge (`Component`, `Page`, `Hook`, `API / Server`, `Util / Lib`, `Types`, `Config`, `Style`, `File`)
-  - Blast Radius percentage badge (`Low`, `Moderate`, `High / Critical`)
-  - Filename and relative project path
-  - Lines of Code (`LOC`), export count (`exp`), inbound dependents (`↓`), and outbound imports (`↑`)
+  - Category indicator (`Component`, `Page`, `Hook`, `API`, `Utility`, `Types`, `Config`, `Style`, `Module`)
+  - Blast impact percentage (`Low`, `Moderate`, `Critical`)
+  - Filename and directory path
+  - Tabular line count, export count (`exp`), inbound dependents (`in`), and outbound imports (`out`)
 
 ### 3. Slide-Over Inspector Drawer (`InspectorDrawer.tsx`)
-Selecting any file node opens a detailed 4-tab inspector:
-1. **Blast Radius**: Computes transitive downstream dependents using BFS (`computeBlastRadius`), showing the overall codebase impact percentage, direct dependents, and full ripple list with depth levels.
-2. **Dependencies**: Displays outbound imports (distinguishing internal modules vs. external npm packages and imported specifiers), exported symbols, and declared functions.
-3. **Code**: Built-in source code viewer with line count and one-click copy.
-4. **AI Breakdown**: Automated architectural role summary and coupling/refactoring guidance derived from AST metrics and graph topology.
+Selecting any file node opens a 4-tab inspector:
+1. **Impact**: Computes transitive downstream dependents using BFS (`computeBlastRadius`), showing the overall codebase impact percentage, direct dependents, and full ripple list with hop depths.
+2. **Imports**: Displays outbound imports (distinguishing `local` modules vs. external `pkg` packages and imported specifiers), exported symbols, and declared functions.
+3. **Source**: Built-in line-numbered source code viewer with one-click copy.
+4. **Summary**: Deterministic module topology summary (module role, fan-in/fan-out counts, exports, functions, and coupling risk note).
 
 ### 4. Local Project & Multi-Language Parser (+1 Feature)
 Beyond public GitHub repositories, NodeEasy parses **private local codebases directly on your machine**:
@@ -91,7 +94,7 @@ flowchart LR
     subgraph Webview ["Right-Side Webview (src/webview/App.tsx)"]
         Explorer["FileExplorer Sidebar"]
         Canvas["DependencyCanvas (@xyflow/react + dagre)"]
-        Inspector["InspectorDrawer (Blast / Deps / Code / AI)"]
+        Inspector["InspectorDrawer (Impact / Imports / Source / Summary)"]
     end
 
     Walk --> Parser --> Graph
@@ -122,15 +125,16 @@ NodeEasy/
 │   │   ├── layout.tsx                  # Next.js root layout
 │   │   └── page.tsx                    # Standalone Next.js web workspace
 │   ├── components/
+│   │   ├── BrandMark.tsx               # Custom geometric node-graph SVG mark
 │   │   ├── canvas/
-│   │   │   ├── DependencyCanvas.tsx    # React Flow canvas, Dagre layout toggle, MiniMap & Controls
-│   │   │   └── FileNode.tsx            # Custom file node card with category & blast badges
+│   │   │   ├── DependencyCanvas.tsx    # React Flow canvas, ViewportSync, Linked/All & TB/LR controls
+│   │   │   └── FileNode.tsx            # Sharp architectural file card with impact & degree metrics
 │   │   ├── modals/
 │   │   │   └── ScanModal.tsx           # Local path, File System Access API & GitHub ingestion modal
 │   │   └── panels/
-│   │       ├── FileExplorer.tsx        # Collapsible file sidebar with search & category filters
-│   │       ├── Header.tsx              # Standalone web header with project stats
-│   │       └── InspectorDrawer.tsx     # 4-tab node inspector (Blast Radius, Deps, Code, AI)
+│   │       ├── FileExplorer.tsx        # Collapsible file index with search & category filters
+│   │       ├── Header.tsx              # Standalone web header with tabular project metrics
+│   │       └── InspectorDrawer.tsx     # 4-tab node inspector (Impact, Imports, Source, Summary)
 │   ├── lib/
 │   │   ├── analyzer/
 │   │   │   └── graph-builder.ts        # Categorizer, path resolver, BFS blast radius & DFS cycle detector

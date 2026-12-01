@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useCallback } from "react";
+import React, { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ReactFlow,
   MiniMap,
@@ -8,18 +8,18 @@ import {
   Background,
   useNodesState,
   useEdgesState,
-  addEdge,
-  Connection,
+  useReactFlow,
   Edge,
   Node,
   BackgroundVariant,
   Panel,
+  MarkerType,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import FileNode from "./FileNode";
 import { GraphNodeData, GraphEdgeData } from "@/types/analyzer";
 import { getLayoutedElements } from "@/lib/layout/dagre-layout";
-import { ArrowDownRight, ArrowRight, RotateCcw, ZoomIn } from "lucide-react";
+import { ArrowDown, ArrowRight } from "lucide-react";
 
 interface DependencyCanvasProps {
   initialNodes: GraphNodeData[];
@@ -33,6 +33,48 @@ const nodeTypes = {
   fileNode: FileNode,
 };
 
+function ViewportSync({
+  direction,
+  selectedNodeId,
+  nodeCount,
+  onlyConnected,
+  containerRef,
+}: {
+  direction: "TB" | "LR";
+  selectedNodeId: string | null;
+  nodeCount: number;
+  onlyConnected: boolean;
+  containerRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  const { fitView } = useReactFlow();
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      fitView({ padding: 0.14, duration: 220 });
+    }, 40);
+    return () => window.clearTimeout(id);
+  }, [direction, selectedNodeId, nodeCount, onlyConnected, fitView]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let timer: number | undefined;
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        fitView({ padding: 0.14, duration: 180 });
+      }, 60);
+    });
+    ro.observe(el);
+    return () => {
+      window.clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, [containerRef, fitView]);
+
+  return null;
+}
+
 export default function DependencyCanvas({
   initialNodes,
   initialEdges,
@@ -40,11 +82,19 @@ export default function DependencyCanvas({
   onSelectNode,
   affectedFileIds = [],
 }: DependencyCanvasProps) {
-  const [direction, setDirection] = React.useState<"TB" | "LR">("TB");
+  const [direction, setDirection] = useState<"TB" | "LR">("TB");
+  const [onlyConnected, setOnlyConnected] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
-  // Transform GraphNodeData to React Flow Nodes
+  const visibleRawNodes = useMemo(() => {
+    if (!onlyConnected) return initialNodes;
+    return initialNodes.filter(
+      (n) => n.inDegree > 0 || n.outDegree > 0 || n.id === selectedNodeId
+    );
+  }, [initialNodes, onlyConnected, selectedNodeId]);
+
   const flowNodes: Node[] = useMemo(() => {
-    return initialNodes.map((n) => {
+    return visibleRawNodes.map((n) => {
       const isSelected = n.id === selectedNodeId;
       const isAffected = affectedFileIds.includes(n.id);
       return {
@@ -58,42 +108,53 @@ export default function DependencyCanvas({
         selected: isSelected,
       };
     });
-  }, [initialNodes, selectedNodeId, affectedFileIds]);
+  }, [visibleRawNodes, selectedNodeId, affectedFileIds]);
 
-  // Transform GraphEdgeData to React Flow Edges
+  const visibleNodeIds = useMemo(
+    () => new Set(visibleRawNodes.map((n) => n.id)),
+    [visibleRawNodes]
+  );
+
   const flowEdges: Edge[] = useMemo(() => {
-    return initialEdges.map((e) => {
-      const isConnected =
-        selectedNodeId && (e.source === selectedNodeId || e.target === selectedNodeId);
-      const isAffectedEdge =
-        selectedNodeId &&
-        (affectedFileIds.includes(e.source) || affectedFileIds.includes(e.target));
+    return initialEdges
+      .filter((e) => visibleNodeIds.has(e.source) && visibleNodeIds.has(e.target))
+      .map((e) => {
+        const isConnected =
+          selectedNodeId && (e.source === selectedNodeId || e.target === selectedNodeId);
+        const isAffectedEdge =
+          selectedNodeId &&
+          (affectedFileIds.includes(e.source) || affectedFileIds.includes(e.target));
 
-      let strokeColor = "#334155";
-      if (e.isCycle) {
-        strokeColor = "#F43F5E"; // Red for cycle
-      } else if (isConnected) {
-        strokeColor = "#06B6D4"; // Cyan for active selection
-      } else if (isAffectedEdge) {
-        strokeColor = "#F59E0B"; // Amber for blast ripple
-      }
+        let strokeColor = "#323238";
+        if (e.isCycle) {
+          strokeColor = "#EF4444";
+        } else if (isConnected) {
+          strokeColor = "#38BDF8";
+        } else if (isAffectedEdge) {
+          strokeColor = "#F59E0B";
+        }
 
-      return {
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        animated: isConnected || e.isCycle || false,
-        className: isConnected ? "edge-flow-active" : "",
-        style: {
-          stroke: strokeColor,
-          strokeWidth: isConnected ? 2.5 : e.isCycle ? 2 : 1.5,
-          opacity: selectedNodeId ? (isConnected || isAffectedEdge ? 1 : 0.25) : 0.75,
-        },
-      };
-    });
-  }, [initialEdges, selectedNodeId, affectedFileIds]);
+        return {
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          animated: Boolean(isConnected || e.isCycle),
+          className: isConnected ? "edge-flow-active" : "",
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 14,
+            height: 14,
+            color: strokeColor,
+          },
+          style: {
+            stroke: strokeColor,
+            strokeWidth: isConnected ? 2 : e.isCycle ? 1.75 : 1.25,
+            opacity: selectedNodeId ? (isConnected || isAffectedEdge ? 1 : 0.16) : 0.72,
+          },
+        };
+      });
+  }, [initialEdges, visibleNodeIds, selectedNodeId, affectedFileIds]);
 
-  // Compute Layout with Dagre
   const { nodes: layoutedNodes, edges: layoutedEdges } = useMemo(() => {
     return getLayoutedElements(flowNodes, flowEdges, direction);
   }, [flowNodes, flowEdges, direction]);
@@ -101,7 +162,7 @@ export default function DependencyCanvas({
   const [nodes, setNodes, onNodesChange] = useNodesState(layoutedNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(layoutedEdges);
 
-  React.useEffect(() => {
+  useEffect(() => {
     setNodes(layoutedNodes);
     setEdges(layoutedEdges);
   }, [layoutedNodes, layoutedEdges, setNodes, setEdges]);
@@ -117,12 +178,8 @@ export default function DependencyCanvas({
     onSelectNode(null);
   }, [onSelectNode]);
 
-  const toggleDirection = () => {
-    setDirection((prev) => (prev === "TB" ? "LR" : "TB"));
-  };
-
   return (
-    <div className="w-full h-full relative">
+    <div ref={containerRef} className="w-full h-full relative bg-[#0B0B0C]">
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -132,47 +189,91 @@ export default function DependencyCanvas({
         onPaneClick={handlePaneClick}
         nodeTypes={nodeTypes}
         fitView
-        minZoom={0.1}
-        maxZoom={2.5}
+        fitViewOptions={{ padding: 0.14 }}
+        minZoom={0.12}
+        maxZoom={2.2}
         defaultViewport={{ x: 0, y: 0, zoom: 0.8 }}
       >
+        <ViewportSync
+          direction={direction}
+          selectedNodeId={selectedNodeId}
+          nodeCount={layoutedNodes.length}
+          onlyConnected={onlyConnected}
+          containerRef={containerRef}
+        />
+
         <Background
           variant={BackgroundVariant.Dots}
-          gap={20}
-          size={1.5}
-          color="#1E293B"
+          gap={22}
+          size={1.2}
+          color="#1E1E22"
         />
 
-        <Controls showInteractive={false} position="bottom-left" />
+        <Controls showInteractive={false} position="bottom-left" className="!m-3" />
 
         <MiniMap
-          nodeStrokeColor="#06B6D4"
-          nodeColor="#1E293B"
-          nodeBorderRadius={6}
+          nodeStrokeColor="#3F3F46"
+          nodeColor="#18181B"
+          maskColor="rgba(11, 11, 12, 0.72)"
+          nodeBorderRadius={3}
           position="bottom-right"
-          className="!m-4"
+          className="!m-3 !w-[144px] !h-[92px]"
         />
 
-        {/* Layout Direction & Quick Controls Panel */}
-        <Panel position="top-right" className="!m-4">
-          <div className="flex items-center gap-2 bg-[#0F1117] p-1.5 rounded-lg border border-[#232733] shadow-xl">
-            <button
-              onClick={toggleDirection}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium text-slate-300 hover:text-cyan-400 hover:bg-[#1A1D27] transition-colors"
-              title="Toggle graph layout direction (Top-to-Bottom / Left-to-Right)"
-            >
-              {direction === "TB" ? (
-                <>
-                  <ArrowDownRight className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Vertical (TB)</span>
-                </>
-              ) : (
-                <>
-                  <ArrowRight className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Horizontal (LR)</span>
-                </>
-              )}
-            </button>
+        {/* Segmented Canvas Toolbar */}
+        <Panel position="top-right" className="!m-3">
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center p-0.5 rounded-[6px] bg-[#121214] border border-[#27272A] shadow-lg">
+              <button
+                onClick={() => setOnlyConnected(false)}
+                className={`btn-tactile px-2.5 py-1 rounded-[4px] text-xs font-medium ${
+                  !onlyConnected
+                    ? "bg-[#27272A] text-[#F4F4F5]"
+                    : "text-[#71717A] hover:text-[#E4E4E7]"
+                }`}
+                title="Show all project files"
+              >
+                All
+              </button>
+              <button
+                onClick={() => setOnlyConnected(true)}
+                className={`btn-tactile px-2.5 py-1 rounded-[4px] text-xs font-medium ${
+                  onlyConnected
+                    ? "bg-[#27272A] text-[#F4F4F5]"
+                    : "text-[#71717A] hover:text-[#E4E4E7]"
+                }`}
+                title="Hide isolated files with no imports"
+              >
+                Linked
+              </button>
+            </div>
+
+            <div className="inline-flex items-center p-0.5 rounded-[6px] bg-[#121214] border border-[#27272A] shadow-lg">
+              <button
+                onClick={() => setDirection("TB")}
+                className={`btn-tactile flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium ${
+                  direction === "TB"
+                    ? "bg-[#27272A] text-[#F4F4F5]"
+                    : "text-[#71717A] hover:text-[#E4E4E7]"
+                }`}
+                title="Top-to-bottom dependency hierarchy"
+              >
+                <ArrowDown className="w-3 h-3" />
+                <span>Vertical</span>
+              </button>
+              <button
+                onClick={() => setDirection("LR")}
+                className={`btn-tactile flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium ${
+                  direction === "LR"
+                    ? "bg-[#27272A] text-[#F4F4F5]"
+                    : "text-[#71717A] hover:text-[#E4E4E7]"
+                }`}
+                title="Left-to-right dependency hierarchy"
+              >
+                <ArrowRight className="w-3 h-3" />
+                <span>Horizontal</span>
+              </button>
+            </div>
           </div>
         </Panel>
       </ReactFlow>

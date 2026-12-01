@@ -2,12 +2,21 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
-/* Import React Flow Core CSS */
+/* React Flow Core CSS */
 @import "@xyflow/react/dist/style.css";
 
 :root {
-  --background: #08090C;
-  --foreground: #F1F5F9;
+  --g-main: #0B0B0C;
+  --g-surface: #121214;
+  --g-raised: #18181B;
+  --g-hover: #1F1F23;
+  --ink: #F4F4F5;
+  --ink-secondary: #A1A1AA;
+  --ink-muted: #71717A;
+  --line: #27272A;
+  --line-strong: #3F3F46;
+  --action: #38BDF8;
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 * {
@@ -20,9 +29,11 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: #08090C !important;
-  color: #F1F5F9 !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--g-main) !important;
+  color: var(--ink) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   user-select: none;
 }
 
@@ -33,25 +44,44 @@ html, body {
   flex-direction: column;
 }
 
-/* Custom scrollbars */
-::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-::-webkit-scrollbar-track {
-  background: #0B0E14;
-}
-::-webkit-scrollbar-thumb {
-  background: #232733;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #06B6D4;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-/* React Flow Dark Styling */
+/* Precision scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #27272A;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3F3F46;
+}
+
+/* Tactile button micro-interaction */
+.btn-tactile {
+  transition:
+    background-color 150ms var(--ease-ui),
+    border-color 150ms var(--ease-ui),
+    color 150ms var(--ease-ui),
+    transform 120ms var(--ease-ui);
+}
+.btn-tactile:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.btn-tactile:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+/* React Flow Workbench Overrides */
 .react-flow {
-  background-color: #08090C !important;
+  background-color: var(--g-main) !important;
   width: 100% !important;
   height: 100% !important;
 }
@@ -64,55 +94,67 @@ html, body {
 }
 
 .react-flow__background {
-  background-color: #08090C !important;
+  background-color: var(--g-main) !important;
 }
 
 .react-flow__controls {
-  background-color: #0F1117 !important;
-  border: 1px solid #232733 !important;
-  border-radius: 8px !important;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.7) !important;
+  background-color: var(--g-surface) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
   overflow: hidden;
 }
 
 .react-flow__controls-button {
   background-color: transparent !important;
-  border-bottom: 1px solid #232733 !important;
-  color: #94A3B8 !important;
-  fill: #94A3B8 !important;
-  transition: all 0.2s ease;
+  border-bottom: 1px solid var(--line) !important;
+  color: var(--ink-secondary) !important;
+  fill: var(--ink-secondary) !important;
+  width: 28px !important;
+  height: 28px !important;
+  transition: background-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
 }
-
+.react-flow__controls-button:last-child {
+  border-bottom: none !important;
+}
 .react-flow__controls-button:hover {
-  background-color: #1A1D27 !important;
-  color: #06B6D4 !important;
-  fill: #06B6D4 !important;
+  background-color: var(--g-raised) !important;
+  color: var(--ink) !important;
+  fill: var(--ink) !important;
 }
 
 .react-flow__minimap {
-  background-color: #0F1117 !important;
-  border: 1px solid #232733 !important;
-  border-radius: 8px !important;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.7) !important;
+  background-color: var(--g-surface) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  overflow: hidden;
 }
 
-/* Glowing edge animation */
+.react-flow__attribution {
+  display: none !important;
+}
+
+/* Quiet flow dash for selected connections */
 @keyframes flowDash {
   to {
-    stroke-dashoffset: -20;
+    stroke-dashoffset: -18;
   }
 }
 
 .edge-flow-active path {
-  stroke-dasharray: 5;
-  animation: flowDash 1s linear infinite;
+  stroke-dasharray: 5 4;
+  animation: flowDash 1.1s linear infinite;
 }
 
-/* Smooth glow for nodes */
-.node-glow-selected {
-  box-shadow: 0 0 20px rgba(6, 182, 212, 0.45);
-}
-
-.node-glow-blast {
-  box-shadow: 0 0 20px rgba(244, 63, 94, 0.4);
+@media (prefers-reduced-motion: reduce) {
+  .btn-tactile,
+  .btn-tactile:hover,
+  .btn-tactile:active {
+    transition: none;
+    transform: none;
+  }
+  .edge-flow-active path {
+    animation: none;
+  }
 }

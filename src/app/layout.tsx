@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NodeEasy | Codebase Intelligence & Dependency Mapper",
-  description: "Interactive visual codebase dependency mapper and blast radius calculator with local project scanning.",
+  title: "NodeEasy — Codebase Dependency Mapper",
+  description:
+    "Interactive codebase dependency graph, blast radius calculator, and cycle detector.",
 };
 
 export default function RootLayout({
@@ -13,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="antialiased bg-[#08090C] text-slate-100 selection:bg-cyan-500/30 selection:text-cyan-200">
+      <body className="antialiased bg-[#0B0B0C] text-[#F4F4F5] selection:bg-[#38BDF8]/25 selection:text-[#F4F4F5]">
         {children}
       </body>
     </html>

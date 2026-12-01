@@ -426,7 +426,7 @@ function getWebviewContent(webview: vscode.Webview, extensionUri: vscode.Uri) {
   <title>NodeEasy Graph</title>
   <link rel="stylesheet" href="${styleUri}">
 </head>
-<body class="bg-[#08090C] text-[#F1F5F9] m-0 p-0 overflow-hidden w-screen h-screen">
+<body class="bg-[#0B0B0C] text-[#F4F4F5] m-0 p-0 overflow-hidden w-screen h-screen">
   <div id="root" class="w-full h-full flex flex-col"></div>
   <script src="${scriptUri}"></script>
 </body>
