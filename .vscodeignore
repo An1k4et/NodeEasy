@@ -1,0 +1,11 @@
+.next/**
+node_modules/**
+src/**
+.git/**
+*.log
+esbuild.config.mjs
+next.config.ts
+next-env.d.ts
+postcss.config.mjs
+tailwind.config.ts
+tsconfig.json

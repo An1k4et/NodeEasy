@@ -1,0 +1,108 @@
+{
+  "name": "node-easy",
+  "displayName": "NodeEasy - Codebase Intelligence & Dependency Mapper",
+  "description": "Interactive visual codebase dependency map & blast radius calculator docked on the right side of VS Code",
+  "version": "0.1.0",
+  "publisher": "nodeeasy",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/adrianhajdin/cartograph"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization",
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "nodeeasy.openBeside",
+        "title": "NodeEasy: Open Dependency Graph on Right",
+        "category": "NodeEasy",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
+        "command": "nodeeasy.refresh",
+        "title": "NodeEasy: Refresh Dependency Graph",
+        "category": "NodeEasy",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "nodeeasy.openBeside",
+          "group": "navigation",
+          "when": "!nodeeasy.isOpen"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "nodeeasy.openBeside"
+        },
+        {
+          "command": "nodeeasy.refresh"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "nodeeasy-panel",
+          "title": "NodeEasy Graph",
+          "icon": "resources/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "nodeeasy-panel": [
+        {
+          "type": "webview",
+          "id": "nodeeasy.webviewView",
+          "name": "Codebase Dependencies"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build:extension",
+    "build:extension": "node esbuild.config.mjs",
+    "watch:extension": "node esbuild.config.mjs --watch",
+    "package": "vsce package --no-dependencies",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^3.1.1",
+    "@xyflow/react": "^12.4.4",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.16.0",
+    "next": "^15.1.7",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^3.0.2",
+    "ts-morph": "^25.0.1"
+  },
+  "devDependencies": {
+    "@types/dagre": "^0.7.53",
+    "@types/node": "^22.13.4",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "autoprefixer": "^10.4.20",
+    "esbuild": "^0.28.2",
+    "postcss": "^8.5.2",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3"
+  }
+}
